@@ -1,22 +1,18 @@
-#Models in "Du, T.Y., Qu, L.R., Bradford, M., Manzoni, S., Bai, Edith., Wang, C. Substrate availability modulates the thermal responses of microbial respiration and growth."
+#Models in "Du, T.Y., Qu, L.R., Manzoni, S., Bai, Edith., Wang, C. Microbial growth shows stronger compensatory thermal adaptation than respiration in forest soils. Commun Earth Environ."
 #Code prepared by Tengyue Du, Institute of Applied Ecology, Chinese Academy of Sciences, dutengyue22@mails.ucas.ac.cn
 #########################################################################################################################################################################################
 
-####Linear mixed-effects models (LMMs) used to evaluate the influence of thermal adaptation on soil microbial respiration and growth without or with substrate addition, respectively.
+####Model 1: Linear mixed-effects models (LMMs) used to evaluate the influence of thermal adaptation on soil microbial respiration and growth with and without substrate addition.
 
 ####R packages will be used for modelling analysis:
 library(lme4)
 library(lmerTest)
-library(MuMIn)
-library(LMERConvenienceFunctions)
-library(car)
 library(arm)
-library(writexl)
+library(readxl)
 
-##Clear the environment
-rm(list = ls())
 
-####r2 function for evaluating models:
+
+####Function for calculating marginal and conditional R2:
 r2.mixed<-function(mF){
   mFX<-model.matrix(mF)
   VarF <- var(as.vector(fixef(mF) %*% t(mFX)))
@@ -27,9 +23,7 @@ r2.mixed<-function(mF){
   list(fR2=fR2,rfR2=rfR2)
 }
 
-
-####vif function for evaluating models:
-
+####Function for calculating variance inflation factors (VIFs):
 vif.mer <- function (fit) {
   ## adapted from rms::vif
   
@@ -50,23 +44,23 @@ vif.mer <- function (fit) {
 }
 ##############################################################################################################
 
+# Load data
+dat <- read_excel(
+  "DuetalDATA.xlsx",
+  sheet = "Model_1",
+  na = "NA"
+)
+
+# Define sampling site as a grouping factor
+dat$Site <- factor(dat$Site)
+
+# Separate substrate treatments
+dat0 <- subset(dat, Substrate == 0)
+dat1 <- subset(dat, Substrate == 1)
+
+
 
 #####Analyzing the data for soil microbial respiration in this study:
-
-#DATASET:
-dat<-read.csv("LMMs.csv", header=T, na.strings=c("NA"))
-dat0<-dat[dat$Substrate=='0',]
-dat1<-dat[dat$Substrate=='1',]
-
-#Change a variable into factor as random effect for spatial autocorrelation:
-dat$Site<-as.factor(dat$Site)
-is.factor(dat$Site)
-dat0$Site<-as.factor(dat0$Site)
-is.factor(dat0$Site)
-dat1$Site<-as.factor(dat1$Site)
-is.factor(dat1$Site) 
-
-
 #Plotting the response variable distributions to look at assumptions of normality:
 hist(dat$Respiration)
 qqnorm(dat$Respiration)
@@ -80,7 +74,7 @@ hist(dat1$Respiration)
 qqnorm(dat1$Respiration)
 qqline(dat1$Respiration)
 
-#The soil microbial respiration data are natural log transformed to fit a normal distribution:
+#The soil microbial respiration data are transformed using the natural logarithm to fit a normal distribution:
 dat$LogRespiration<-log(dat$Respiration)
 hist(dat$LogRespiration)
 qqnorm(dat$LogRespiration)
@@ -96,170 +90,181 @@ hist(dat1$LogRespiration)
 qqnorm(dat1$LogRespiration)
 qqline(dat1$LogRespiration)
 
-
 #Testing the effect of thermal adaptation on soil microbial respiration without substrate addition:
-m1<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m1)
-summary(standardize(m1))
-plot(m1)
-r2.mixed(m1)
-vif.mer(m1)
-vif.mer(standardize(m1))
-AIC(m1)
-AIC(standardize(m1))
+m_resp_1<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_1)
+summary(standardize(m_resp_1))
+plot(m_resp_1)
+r2.mixed(m_resp_1)
+vif.mer(m_resp_1)
+vif.mer(standardize(m_resp_1))
+AIC(m_resp_1)
+AIC(standardize(m_resp_1))
 
 ###Removing TN from the model because of its high multicollinearity (VIF > 10) in the subsequent analysis:
-m2<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m2)
-summary(standardize(m2))
-plot(m2)
-r2.mixed(m2)
-vif.mer(m2)
-vif.mer(standardize(m2))
-AIC(m2)
-AIC(standardize(m2))
+m_resp_2<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_2)
+summary(standardize(m_resp_2))
+plot(m_resp_2)
+r2.mixed(m_resp_2)
+vif.mer(m_resp_2)
+vif.mer(standardize(m_resp_2))
+AIC(m_resp_2)
+AIC(standardize(m_resp_2))
 
-###Removing SOC from the model as it is high correlated with MBC (R2 > 0.5):
-m3<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m3)
-summary(standardize(m3))
-plot(m3)
-r2.mixed(m3)
-vif.mer(m3)
-vif.mer(standardize(m3))
-AIC(m3)
-AIC(standardize(m3))
+###Removing SOC from the model as it is highly correlated with MBC:
+m_resp_3<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_3)
+summary(standardize(m_resp_3))
+plot(m_resp_3)
+r2.mixed(m_resp_3)
+vif.mer(m_resp_3)
+vif.mer(standardize(m_resp_3))
+AIC(m_resp_3)
+AIC(standardize(m_resp_3))
 
-###Removing SWC from the model as it is high correlated with MBC (R2 > 0.5):
-m4<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m4)
-summary(standardize(m4))
-plot(m4)
-r2.mixed(m4)
-vif.mer(m4)
-vif.mer(standardize(m4))
-AIC(m4)
-AIC(standardize(m4))
+###Removing SWC from the model as it is highly correlated with MBC:
+m_resp_4<-lmer(LogRespiration~Temp*MAT+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_4)
+summary(standardize(m_resp_4))
+plot(m_resp_4)
+r2.mixed(m_resp_4)
+vif.mer(m_resp_4)
+vif.mer(standardize(m_resp_4))
+AIC(m_resp_4)
+AIC(standardize(m_resp_4))
 
 ###Removing pH from the model because of its limited effects on soil microbial respiration:
-m5<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m5)
-summary(standardize(m5))
-plot(m5)
-r2.mixed(m5)
-vif.mer(m5)
-vif.mer(standardize(m5))
-AIC(m5)
-AIC(standardize(m5))
+m_resp_5<-lmer(LogRespiration~Temp*MAT+Clay+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_5)
+summary(standardize(m_resp_5))
+plot(m_resp_5)
+r2.mixed(m_resp_5)
+vif.mer(m_resp_5)
+vif.mer(standardize(m_resp_5))
+AIC(m_resp_5)
+AIC(standardize(m_resp_5))
 
 ###Removing B_Shannon from the model because of its limited effects on soil microbial respiration:
-m6<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+MBC+F_Shannon+(1|Site),data=dat0)
-summary(m6)
-summary(standardize(m6))
-plot(m6)
-r2.mixed(m6)
-vif.mer(m6)
-vif.mer(standardize(m6))
-AIC(m6)
-AIC(standardize(m6))
+m_resp_6<-lmer(LogRespiration~Temp*MAT+Clay+MBC+F_Shannon+(1|Site),data=dat0)
+summary(m_resp_6)
+summary(standardize(m_resp_6))
+plot(m_resp_6)
+r2.mixed(m_resp_6)
+vif.mer(m_resp_6)
+vif.mer(standardize(m_resp_6))
+AIC(m_resp_6)
+AIC(standardize(m_resp_6))
 
 ###Removing F_Shannon from the model because of its limited effects on soil microbial respiration:
-m7<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+MBC+(1|Site),data=dat0)
-summary(m7)
-summary(standardize(m7))
-plot(m7)
-r2.mixed(m7)
-vif.mer(m7)
-vif.mer(standardize(m7))
-AIC(m7)
-AIC(standardize(m7))
+m_resp_7<-lmer(LogRespiration~Temp*MAT+Clay+MBC+(1|Site),data=dat0)
+summary(m_resp_7)
+summary(standardize(m_resp_7))
+plot(m_resp_7)
+r2.mixed(m_resp_7)
+vif.mer(m_resp_7)
+vif.mer(standardize(m_resp_7))
+AIC(m_resp_7)
+AIC(standardize(m_resp_7))
+
+# Assess residual normality and homoscedasticity
+hist(resid(m_resp_7))
+qqnorm(resid(m_resp_7))
+qqline(resid(m_resp_7))
+plot(m_resp_7)
 ###############################################################################################
 
 
 
 #Testing the effect of thermal adaptation on soil microbial respiration with substrate addition:
-m8<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m8)
-summary(standardize(m8))
-plot(m8)
-r2.mixed(m8)
-vif.mer(m8)
-vif.mer(standardize(m8))
-AIC(m8)
-AIC(standardize(m8))
+m_resp_8<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_resp_8)
+summary(standardize(m_resp_8))
+plot(m_resp_8)
+r2.mixed(m_resp_8)
+vif.mer(m_resp_8)
+vif.mer(standardize(m_resp_8))
+AIC(m_resp_8)
+AIC(standardize(m_resp_8))
 
 ###Removing TN from the model because of its high multicollinearity (VIF > 10) in the subsequent analysis:
-m9<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m9)
-summary(standardize(m9))
-plot(m9)
-r2.mixed(m9)
-vif.mer(m9)
-vif.mer(standardize(m9))
-AIC(m9)
-AIC(standardize(m9))
+m_resp_9<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_resp_9)
+summary(standardize(m_resp_9))
+plot(m_resp_9)
+r2.mixed(m_resp_9)
+vif.mer(m_resp_9)
+vif.mer(standardize(m_resp_9))
+AIC(m_resp_9)
+AIC(standardize(m_resp_9))
 
-###Removing SOC from the model as it is high correlated with MBC:
-m10<-lmer(LogRespiration~Temp+MAT+MAT:Temp+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m10)
-summary(standardize(m10))
-plot(m10)
-r2.mixed(m10)
-vif.mer(m10)
-vif.mer(standardize(m10))
-AIC(m10)
-AIC(standardize(m10))
+###Removing SOC from the model as it is highly correlated with MBC:
+m_resp_10<-lmer(LogRespiration~Temp*MAT+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_resp_10)
+summary(standardize(m_resp_10))
+plot(m_resp_10)
+r2.mixed(m_resp_10)
+vif.mer(m_resp_10)
+vif.mer(standardize(m_resp_10))
+AIC(m_resp_10)
+AIC(standardize(m_resp_10))
 
-###Removing SWC from the model as it is high correlated with MBC:
-m11<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m11)
-summary(standardize(m11))
-plot(m11)
-r2.mixed(m11)
-vif.mer(m11)
-vif.mer(standardize(m11))
-AIC(m11)
-AIC(standardize(m11))
+###Removing SWC from the model as it is highly correlated with MBC:
+m_resp_11<-lmer(LogRespiration~Temp*MAT+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_resp_11)
+summary(standardize(m_resp_11))
+plot(m_resp_11)
+r2.mixed(m_resp_11)
+vif.mer(m_resp_11)
+vif.mer(standardize(m_resp_11))
+AIC(m_resp_11)
+AIC(standardize(m_resp_11))
 
 ###Removing F_Shannon from the model because of its limited effects on soil microbial respiration:
-m12<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+pH+MBC+B_Shannon+(1|Site),data=dat1)
-summary(m12)
-summary(standardize(m12))
-plot(m12)
-r2.mixed(m12)
-vif.mer(m12)
-vif.mer(standardize(m12))
-AIC(m12)
-AIC(standardize(m12))
+m_resp_12<-lmer(LogRespiration~Temp*MAT+Clay+pH+MBC+B_Shannon+(1|Site),data=dat1)
+summary(m_resp_12)
+summary(standardize(m_resp_12))
+plot(m_resp_12)
+r2.mixed(m_resp_12)
+vif.mer(m_resp_12)
+vif.mer(standardize(m_resp_12))
+AIC(m_resp_12)
+AIC(standardize(m_resp_12))
 
 ###Removing B_Shannon from the model because of its limited effects on soil microbial respiration:
-m13<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+pH+MBC+(1|Site),data=dat1)
-summary(m13)
-summary(standardize(m13))
-plot(m13)
-r2.mixed(m13)
-vif.mer(m13)
-vif.mer(standardize(m13))
-AIC(m13)
-AIC(standardize(m13))
+m_resp_13<-lmer(LogRespiration~Temp*MAT+Clay+pH+MBC+(1|Site),data=dat1)
+summary(m_resp_13)
+summary(standardize(m_resp_13))
+plot(m_resp_13)
+r2.mixed(m_resp_13)
+vif.mer(m_resp_13)
+vif.mer(standardize(m_resp_13))
+AIC(m_resp_13)
+AIC(standardize(m_resp_13))
 
 ###Removing pH from the model because of its limited effects on soil microbial respiration:
-m14<-lmer(LogRespiration~Temp+MAT+MAT:Temp+Clay+MBC+(1|Site),data=dat1)
-summary(m14)
-summary(standardize(m14))
-plot(m14)
-r2.mixed(m14)
-vif.mer(m14)
-vif.mer(standardize(m14))
-AIC(m14)
-AIC(standardize(m14))
-###Thus, m7 and m14 are used to estimate the effects of thermal adaptation on soil microbial respiration without or with substrate addition, respectively. 
+m_resp_14<-lmer(LogRespiration~Temp*MAT+Clay+MBC+(1|Site),data=dat1)
+summary(m_resp_14)
+summary(standardize(m_resp_14))
+plot(m_resp_14)
+r2.mixed(m_resp_14)
+vif.mer(m_resp_14)
+vif.mer(standardize(m_resp_14))
+AIC(m_resp_14)
+AIC(standardize(m_resp_14))
+
+# Assess residual normality and homoscedasticity
+hist(resid(m_resp_14))
+qqnorm(resid(m_resp_14))
+qqline(resid(m_resp_14))
+plot(m_resp_14)
+
+###Thus, m_resp_7 and m_resp_14 are used to estimate the effects of thermal adaptation on soil microbial respiration without and with substrate addition, respectively.
 ####################################################################################################################
 
 
 
 #####Analyzing the data for soil microbial growth in this study:
-
 #Plotting the response variable distributions to look at assumptions of normality:
 hist(dat$Growth)
 qqnorm(dat$Growth)
@@ -273,7 +278,7 @@ hist(dat1$Growth)
 qqnorm(dat1$Growth)
 qqline(dat1$Growth)
 
-#The soil microbial growth data are natural log transformed to fit a normal distribution:
+#The soil microbial growth data are transformed using the natural logarithm to fit a normal distribution:
 dat$LogGrowth<-log(dat$Growth)
 hist(dat$LogGrowth)
 qqnorm(dat$LogGrowth)
@@ -291,171 +296,189 @@ qqline(dat1$LogGrowth)
 
 
 #Testing the effect of thermal adaptation on soil microbial growth without substrate addition:
-m1<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m1)
-summary(standardize(m1))
-plot(m1)
-r2.mixed(m1)
-vif.mer(m1)
-vif.mer(standardize(m1))
-AIC(m1)
-AIC(standardize(m1))
+m_grow_1<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_grow_1)
+summary(standardize(m_grow_1))
+plot(m_grow_1)
+r2.mixed(m_grow_1)
+vif.mer(m_grow_1)
+vif.mer(standardize(m_grow_1))
+AIC(m_grow_1)
+AIC(standardize(m_grow_1))
 
 ###Removing TN from the model because of its high multicollinearity (VIF > 10) in the subsequent analysis:
-m2<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m2)
-summary(standardize(m2))
-plot(m2)
-r2.mixed(m2)
-vif.mer(m2)
-vif.mer(standardize(m2))
-AIC(m2)
-AIC(standardize(m2))
+m_grow_2<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_grow_2)
+summary(standardize(m_grow_2))
+plot(m_grow_2)
+r2.mixed(m_grow_2)
+vif.mer(m_grow_2)
+vif.mer(standardize(m_grow_2))
+AIC(m_grow_2)
+AIC(standardize(m_grow_2))
 
-###Removing SOC from the model as it is high correlated with MBC:
-m3<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m3)
-summary(standardize(m3))
-plot(m3)
-r2.mixed(m3)
-vif.mer(m3)
-vif.mer(standardize(m3))
-AIC(m3)
-AIC(standardize(m3))
+###Removing SOC from the model as it is highly correlated with MBC:
+m_grow_3<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_grow_3)
+summary(standardize(m_grow_3))
+plot(m_grow_3)
+r2.mixed(m_grow_3)
+vif.mer(m_grow_3)
+vif.mer(standardize(m_grow_3))
+AIC(m_grow_3)
+AIC(standardize(m_grow_3))
 
-###Removing SWC from the model as it is high correlated with MBC:
-m4<-lmer(LogGrowth~Temp+MAT+MAT:Temp+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m4)
-summary(standardize(m4))
-plot(m4)
-r2.mixed(m4)
-vif.mer(m4)
-vif.mer(standardize(m4))
-AIC(m4)
-AIC(standardize(m4))
+###Removing SWC from the model as it is highly correlated with MBC:
+m_grow_4<-lmer(LogGrowth~Temp*MAT+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_grow_4)
+summary(standardize(m_grow_4))
+plot(m_grow_4)
+r2.mixed(m_grow_4)
+vif.mer(m_grow_4)
+vif.mer(standardize(m_grow_4))
+AIC(m_grow_4)
+AIC(standardize(m_grow_4))
 
 ###Removing Clay from the model because of its limited effects on soil microbial growth:
-m5<-lmer(LogGrowth~Temp+MAT+MAT:Temp+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
-summary(m5)
-summary(standardize(m5))
-plot(m5)
-r2.mixed(m5)
-vif.mer(m5)
-vif.mer(standardize(m5))
-AIC(m5)
-AIC(standardize(m5))
+m_grow_5<-lmer(LogGrowth~Temp*MAT+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat0)
+summary(m_grow_5)
+summary(standardize(m_grow_5))
+plot(m_grow_5)
+r2.mixed(m_grow_5)
+vif.mer(m_grow_5)
+vif.mer(standardize(m_grow_5))
+AIC(m_grow_5)
+AIC(standardize(m_grow_5))
 
 ###Removing F_Shannon from the model because of its limited effects on soil microbial growth:
-m6<-lmer(LogGrowth~Temp+MAT+MAT:Temp+pH+MBC+B_Shannon+(1|Site),data=dat0)
-summary(m6)
-summary(standardize(m6))
-plot(m6)
-r2.mixed(m6)
-vif.mer(m6)
-vif.mer(standardize(m6))
-AIC(m6)
-AIC(standardize(m6))
+m_grow_6<-lmer(LogGrowth~Temp*MAT+pH+MBC+B_Shannon+(1|Site),data=dat0)
+summary(m_grow_6)
+summary(standardize(m_grow_6))
+plot(m_grow_6)
+r2.mixed(m_grow_6)
+vif.mer(m_grow_6)
+vif.mer(standardize(m_grow_6))
+AIC(m_grow_6)
+AIC(standardize(m_grow_6))
 
 ###Removing B_Shannon from the model because of its limited effects on soil microbial growth:
-m7<-lmer(LogGrowth~Temp+MAT+MAT:Temp+pH+MBC+(1|Site),data=dat0)
-summary(m7)
-summary(standardize(m7))
-plot(m7)
-r2.mixed(m7)
-vif.mer(m7)
-vif.mer(standardize(m7))
-AIC(m7)
-AIC(standardize(m7))
+m_grow_7<-lmer(LogGrowth~Temp*MAT+pH+MBC+(1|Site),data=dat0)
+summary(m_grow_7)
+summary(standardize(m_grow_7))
+plot(m_grow_7)
+r2.mixed(m_grow_7)
+vif.mer(m_grow_7)
+vif.mer(standardize(m_grow_7))
+AIC(m_grow_7)
+AIC(standardize(m_grow_7))
+
+# Assess residual normality and homoscedasticity
+hist(resid(m_grow_7))
+qqnorm(resid(m_grow_7))
+qqline(resid(m_grow_7))
+plot(m_grow_7)
 ###############################################################################################
 
 
 
 #Testing the effect of thermal adaptation on soil microbial growth with substrate addition:
-m8<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m8)
-summary(standardize(m8))
-plot(m8)
-r2.mixed(m8)
-vif.mer(m8)
-vif.mer(standardize(m8))
-AIC(m8)
-AIC(standardize(m8))
+m_grow_8<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+SOC+TN+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_grow_8)
+summary(standardize(m_grow_8))
+plot(m_grow_8)
+r2.mixed(m_grow_8)
+vif.mer(m_grow_8)
+vif.mer(standardize(m_grow_8))
+AIC(m_grow_8)
+AIC(standardize(m_grow_8))
 
 ###Removing TN from the model because of its high multicollinearity (VIF > 10) in the subsequent analysis:
-m9<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m9)
-summary(standardize(m9))
-plot(m9)
-r2.mixed(m9)
-vif.mer(m9)
-vif.mer(standardize(m9))
-AIC(m9)
-AIC(standardize(m9))
+m_grow_9<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+SOC+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_grow_9)
+summary(standardize(m_grow_9))
+plot(m_grow_9)
+r2.mixed(m_grow_9)
+vif.mer(m_grow_9)
+vif.mer(standardize(m_grow_9))
+AIC(m_grow_9)
+AIC(standardize(m_grow_9))
 
-###Removing SOC from the model as it is high correlated with MBC:
-m10<-lmer(LogGrowth~Temp+MAT+MAT:Temp+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m10)
-summary(standardize(m10))
-plot(m10)
-r2.mixed(m10)
-vif.mer(m10)
-vif.mer(standardize(m10))
-AIC(m10)
-AIC(standardize(m10))
+###Removing SOC from the model as it is highly correlated with MBC:
+m_grow_10<-lmer(LogGrowth~Temp*MAT+SWC+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_grow_10)
+summary(standardize(m_grow_10))
+plot(m_grow_10)
+r2.mixed(m_grow_10)
+vif.mer(m_grow_10)
+vif.mer(standardize(m_grow_10))
+AIC(m_grow_10)
+AIC(standardize(m_grow_10))
 
-###Removing SWC from the model as it is high correlated with MBC:
-m11<-lmer(LogGrowth~Temp+MAT+MAT:Temp+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
-summary(m11)
-summary(standardize(m11))
-plot(m11)
-r2.mixed(m11)
-vif.mer(m11)
-vif.mer(standardize(m11))
-AIC(m11)
-AIC(standardize(m11))
+###Removing SWC from the model as it is highly correlated with MBC:
+m_grow_11<-lmer(LogGrowth~Temp*MAT+Clay+pH+MBC+B_Shannon+F_Shannon+(1|Site),data=dat1)
+summary(m_grow_11)
+summary(standardize(m_grow_11))
+plot(m_grow_11)
+r2.mixed(m_grow_11)
+vif.mer(m_grow_11)
+vif.mer(standardize(m_grow_11))
+AIC(m_grow_11)
+AIC(standardize(m_grow_11))
 
 ###Removing B_Shannon from the model because of its limited effects on soil microbial growth:
-m12<-lmer(LogGrowth~Temp+MAT+MAT:Temp+Clay+pH+MBC+F_Shannon+(1|Site),data=dat1)
-summary(m12)
-summary(standardize(m12))
-plot(m12)
-r2.mixed(m12)
-vif.mer(m12)
-vif.mer(standardize(m12))
-AIC(m12)
-AIC(standardize(m12))
+m_grow_12<-lmer(LogGrowth~Temp*MAT+Clay+pH+MBC+F_Shannon+(1|Site),data=dat1)
+summary(m_grow_12)
+summary(standardize(m_grow_12))
+plot(m_grow_12)
+r2.mixed(m_grow_12)
+vif.mer(m_grow_12)
+vif.mer(standardize(m_grow_12))
+AIC(m_grow_12)
+AIC(standardize(m_grow_12))
 
 ###Removing F_Shannon from the model because of its limited effects on soil microbial growth:
-m13<-lmer(LogGrowth~Temp+MAT+MAT:Temp+Clay+pH+MBC+(1|Site),data=dat1)
-summary(m13)
-summary(standardize(m13))
-plot(m13)
-r2.mixed(m13)
-vif.mer(m13)
-vif.mer(standardize(m13))
-AIC(m13)
-AIC(standardize(m13))
+m_grow_13<-lmer(LogGrowth~Temp*MAT+Clay+pH+MBC+(1|Site),data=dat1)
+summary(m_grow_13)
+summary(standardize(m_grow_13))
+plot(m_grow_13)
+r2.mixed(m_grow_13)
+vif.mer(m_grow_13)
+vif.mer(standardize(m_grow_13))
+AIC(m_grow_13)
+AIC(standardize(m_grow_13))
 
-###Thus, m7 and m13 are used to estimate the effects of thermal adaptation on soil microbial growth without or with substrate addition, respectively. 
+# Assess residual normality and homoscedasticity
+hist(resid(m_grow_13))
+qqnorm(resid(m_grow_13))
+qqline(resid(m_grow_13))
+plot(m_grow_13)
+
+###Thus, m_grow_7 and m_grow_13 are used to estimate the effects of thermal adaptation on soil microbial growth without and with substrate addition, respectively. 
 ####################################################################################################################
 
 
 
-####Multiple linear regression models (MLRMs) used to assess the main and interactive effects of substrate availability, thermal adaptation and MAT on on soil microbial respiration, growth, and carbon use efficiency.
+
+
+
+####################################################################################################################
+####Model 2: Multiple linear models used to assess the main and interactive effects of substrate availability, thermal adaptation and MAT on soil microbial respiration, growth, and carbon use efficiency.
 
 ####R packages will be used for modelling analysis:
 library(broom)
 library(dplyr)
-library(tidyr)
-library(writexl)
 library(sandwich)
 library(lmtest)
+library(readxl)
 
-##Clear the environment:
-rm(list = ls())
+
 
 # Load data:
-dat<-read.csv("MLRMs.csv",header=T,na.strings=c("NA"))
+dat <- read_excel(
+  "DuetalDATA.xlsx",
+  sheet = "Model_2",
+  na = "NA"
+)
 
 # Define variables:
 vars <- c("MAT", "Substrate", "Adaptation", "Respiration", "Growth", "CUE")
@@ -495,6 +518,6 @@ CUE_table_z <- filter(coef_all_z, Response == "CUE")
 
 
 #########################################################################################################################################################################################
-#END CODE
+#END OF CODE
 #########################################################################################################################################################################################
 
